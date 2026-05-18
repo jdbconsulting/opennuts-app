@@ -1,7 +1,7 @@
 # opennuts-app -- the OpenNuts IDE
 
 A custom Eclipse Theia application that pairs the OpenNuts language with
-the `opennuts-core` Geometric Modeling Kernel compiled to WebAssembly.
+the `opennuts-gmk` Geometric Modeling Kernel compiled to WebAssembly.
 The IDE provides:
 
   - **OpenNuts editor**: Monaco editor with full syntax highlighting
@@ -103,7 +103,7 @@ the context menu.
 opennuts-app/
 ├── OpenNuts/                              # the OpenNuts Theia extension
 │   ├── package.json                       # @auth0/auth0-spa-js + Theia deps
-│   ├── scripts/copy-wasm.js               # stages WASM from ../../opennuts-core/build-wasm/bin
+│   ├── scripts/copy-wasm.js               # stages WASM from ../../opennuts-gmk/build-wasm/bin
 │   ├── scripts/copy-styles.js             # copies CSS assets to lib/
 │   ├── static/auth-config.json            # runtime Auth0 + Lambda config (swappable per deploy)
 │   ├── static/favicon.ico                 # browser tab icon (served at /favicon.ico)
@@ -183,12 +183,12 @@ Auth0 setup in the tenant dashboard:
 ## Prerequisites
 
   1. Node.js 20+ and npm.
-  2. The kernel WASM must be built first (see `../opennuts-core/README.md`):
+  2. The kernel WASM must be built first (see `../opennuts-gmk/README.md`):
 
      ```bash
      source ~/emsdk/emsdk_env.sh
-     emcmake cmake -S ../opennuts-core -B ../opennuts-core/build-wasm
-     cmake --build ../opennuts-core/build-wasm
+     emcmake cmake -S ../opennuts-gmk -B ../opennuts-gmk/build-wasm
+     cmake --build ../opennuts-gmk/build-wasm
      ```
 
   3. (For the cloud-mount feature) Deploy `opennuts-server`:

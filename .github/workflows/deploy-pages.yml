@@ -28,7 +28,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           # opennuts-app is a submodule of a superproject that also
-          # contains opennuts-core/ and schemlang/. When this repo is
+          # contains opennuts-gmk/ and opennuts-schemlang/. When this repo is
           # checked out standalone the recursive flag is a no-op.
           submodules: recursive
 

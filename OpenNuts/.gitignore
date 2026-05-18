@@ -2,10 +2,10 @@ lib/
 node_modules/
 
 # WASM artifacts are staged by scripts/copy-wasm.js from sibling
-# workspaces (``opennuts-core/build-wasm/`` for the kernel, and
-# ``schemlang/build-wasm/`` for the SchemLang language server) at
-# build time. Keep them out of VCS so they cannot drift from
-# upstream sources.
+# workspaces (``opennuts-gmk/build-wasm/`` for the kernel, and
+# ``opennuts-schemlang/build-wasm/`` for the SchemLang language
+# server) at build time. Keep them out of VCS so they cannot drift
+# from upstream sources.
 wasm/gmk_wasm.js
 wasm/gmk_wasm.wasm
 wasm/schemlang_wasm.js

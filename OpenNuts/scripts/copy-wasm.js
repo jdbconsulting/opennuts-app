@@ -8,8 +8,8 @@
 //
 // Currently we stage two WASM bundles:
 //
-//   - opennuts-core ``gmk_wasm.{js,wasm}``        (geometric modeling kernel)
-//   - schemlang     ``schemlang_wasm.{js,wasm}``  (schematic DSL parser / LSP)
+//   - opennuts-gmk       ``gmk_wasm.{js,wasm}``       (geometric modeling kernel)
+//   - opennuts-schemlang ``schemlang_wasm.{js,wasm}`` (schematic DSL parser / LSP)
 //
 // Each bundle lives in a sibling workspace's ``build-wasm/bin`` directory.
 // The script never fails if the artifacts are missing -- a friendly
@@ -21,9 +21,9 @@ const path = require('path');
 
 const extRoot    = path.resolve(__dirname, '..');
 const wasmOutDir = path.join(extRoot, 'wasm');
-// extRoot = opennutscore/opennuts-app/OpenNuts
-// .. = opennutscore/opennuts-app
-// ../.. = opennutscore
+// extRoot = opennuts/opennuts-app/OpenNuts
+// .. = opennuts/opennuts-app
+// ../.. = opennuts (the umbrella superproject root)
 const repoRoot   = path.resolve(extRoot, '..', '..');
 
 if (!fs.existsSync(wasmOutDir)) fs.mkdirSync(wasmOutDir, { recursive: true });
@@ -31,13 +31,13 @@ if (!fs.existsSync(wasmOutDir)) fs.mkdirSync(wasmOutDir, { recursive: true });
 /** @type {Array<{ label: string; buildDir: string; files: string[] }>} */
 const bundles = [
     {
-        label:    'opennuts-core',
-        buildDir: path.join(repoRoot, 'opennuts-core', 'build-wasm', 'bin'),
+        label:    'opennuts-gmk',
+        buildDir: path.join(repoRoot, 'opennuts-gmk', 'build-wasm', 'bin'),
         files:    ['gmk_wasm.js', 'gmk_wasm.wasm'],
     },
     {
-        label:    'schemlang',
-        buildDir: path.join(repoRoot, 'schemlang', 'build-wasm', 'bin'),
+        label:    'opennuts-schemlang',
+        buildDir: path.join(repoRoot, 'opennuts-schemlang', 'build-wasm', 'bin'),
         files:    ['schemlang_wasm.js', 'schemlang_wasm.wasm'],
     },
 ];
@@ -72,10 +72,10 @@ if (totalMissing.length > 0) {
     }
     console.warn('[copy-wasm] Build with:');
     console.warn('[copy-wasm]   source ~/emsdk/emsdk_env.sh');
-    console.warn('[copy-wasm]   emcmake cmake -S opennuts-core -B opennuts-core/build-wasm');
-    console.warn('[copy-wasm]   cmake --build opennuts-core/build-wasm');
-    console.warn('[copy-wasm]   emcmake cmake -S schemlang     -B schemlang/build-wasm');
-    console.warn('[copy-wasm]   cmake --build schemlang/build-wasm');
+    console.warn('[copy-wasm]   emcmake cmake -S opennuts-gmk -B opennuts-gmk/build-wasm');
+    console.warn('[copy-wasm]   cmake --build opennuts-gmk/build-wasm');
+    console.warn('[copy-wasm]   emcmake cmake -S opennuts-schemlang -B opennuts-schemlang/build-wasm');
+    console.warn('[copy-wasm]   cmake --build opennuts-schemlang/build-wasm');
 }
 
 if (totalCopied === 0 && totalMissing.length === 0) {
