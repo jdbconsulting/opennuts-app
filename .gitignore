@@ -1,0 +1,23 @@
+# Dependencies / build output
+node_modules
+.browser_modules
+lib
+*.log
+*.tsbuildinfo
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+
+# Local environment overrides (Auth0 ids, Lambda URLs, etc.)
+.env
+.env.*
+!.env.example
+
+# Theia regenerates per-app entry points (src-gen/, gen-webpack.*) from
+# package.json on every build. Ignore the whole *-app/ tree by default
+# but keep the hand-maintained webpack config and package manifests in
+# VCS so a clean checkout can still drive ``theia build``.
+*-app/*
+!*-app/package.json
+!*-app/webpack.config.js

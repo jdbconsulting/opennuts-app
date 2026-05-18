@@ -1,0 +1,44 @@
+{
+  "name": "OpenNuts",
+  "keywords": [
+    "theia-extension"
+  ],
+  "version": "0.0.0",
+  "files": [
+    "lib",
+    "src",
+    "wasm"
+  ],
+  "dependencies": {
+    "@auth0/auth0-spa-js": "^2.1.3",
+    "@theia/core": "1.71.1",
+    "@theia/editor": "1.71.1",
+    "@theia/filesystem": "1.71.1",
+    "@theia/markers": "1.71.1",
+    "@theia/messages": "1.71.1",
+    "@theia/monaco": "1.71.1",
+    "@theia/monaco-editor-core": "^1.108.201",
+    "@theia/workspace": "1.71.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.28",
+    "@types/react-dom": "^18.3.7",
+    "rimraf": "^5.0.0",
+    "typescript": "~5.4.5"
+  },
+  "scripts": {
+    "prepare": "npm run clean && npm run build",
+    "clean": "rimraf lib",
+    "stage-wasm": "node scripts/copy-wasm.js",
+    "copy-styles": "node scripts/copy-styles.js",
+    "prebuild": "npm run stage-wasm",
+    "build": "tsc && npm run copy-styles",
+    "prewatch": "npm run stage-wasm && npm run copy-styles",
+    "watch": "tsc -w"
+  },
+  "theiaExtensions": [
+    {
+      "frontend": "lib/browser/OpenNuts-frontend-module"
+    }
+  ]
+}

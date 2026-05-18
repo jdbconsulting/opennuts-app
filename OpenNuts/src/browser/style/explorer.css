@@ -1,0 +1,128 @@
+/* ---------------------------------------------------------------
+ * OpenNuts Explorer styles
+ *
+ * The widget renders three kinds of rows that the base Theia tree
+ * stylesheet has no awareness of:
+ *
+ *   .opennuts-explorer-section      Section header (uppercase label,
+ *                                   chevron, codicon, bold).
+ *   .opennuts-explorer-placeholder  "Open Local Folder…", "Sign in…",
+ *                                   etc. Looks like a clickable hint
+ *                                   row.
+ *
+ * File / directory rows nested inside sections inherit the standard
+ * ``.theia-FileTreeNode`` styles unchanged.
+ *
+ * All colors derive from the active Theia theme via the
+ * --theia-* CSS custom properties so light/dark/HC themes work
+ * automatically.
+ * --------------------------------------------------------------- */
+
+.opennuts-explorer-section {
+    display: flex;
+    align-items: center;
+    height: var(--theia-content-line-height);
+    padding: 0 8px;
+    user-select: none;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--theia-sideBarSectionHeader-foreground, var(--theia-sideBar-foreground));
+    background-color: var(--theia-sideBarSectionHeader-background, transparent);
+    box-sizing: border-box;
+}
+
+.opennuts-explorer-section:hover {
+    background-color: var(--theia-list-hoverBackground);
+}
+
+.opennuts-explorer-section-icon {
+    width: 16px;
+    height: 16px;
+    line-height: 16px;
+    margin-right: 6px;
+    flex: 0 0 auto;
+    text-align: center;
+    font-size: 14px;
+}
+
+.opennuts-explorer-section-label {
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The standard FileNavigator widget pads workspace roots by 2 px
+ * because the chevron toggle handles indentation. With our section
+ * headers we want the roots to look "inside" the section, so add a
+ * subtle left indent to first-level children. */
+.opennuts-explorer .theia-Tree .ReactVirtualized__List > div > div > div:not(.opennuts-explorer-section):not(.opennuts-explorer-placeholder) {
+    /* No-op: actual indent is handled by the upstream depth-based
+       padding. This block exists as a hook for future tweaks. */
+}
+
+/* ----- Placeholder rows ------------------------------------------- */
+
+.opennuts-explorer-placeholder {
+    display: flex;
+    align-items: center;
+    height: var(--theia-content-line-height);
+    padding: 0 12px 0 32px; /* extra left padding to align with file rows */
+    user-select: none;
+    box-sizing: border-box;
+    color: var(--theia-descriptionForeground);
+    font-style: italic;
+}
+
+.opennuts-explorer-placeholder.is-clickable {
+    cursor: pointer;
+}
+
+.opennuts-explorer-placeholder.is-clickable:hover {
+    background-color: var(--theia-list-hoverBackground);
+    color: var(--theia-foreground);
+}
+
+.opennuts-explorer-placeholder.is-static {
+    cursor: default;
+}
+
+.opennuts-explorer-placeholder-icon {
+    width: 16px;
+    height: 16px;
+    line-height: 16px;
+    margin-right: 6px;
+    flex: 0 0 auto;
+    text-align: center;
+    font-size: 13px;
+}
+
+.opennuts-explorer-placeholder-label {
+    flex: 1 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Variant-specific tints. ``--cta`` is the default "do something"
+ * row, ``--info`` is plain status text, ``--error`` is red. */
+.opennuts-explorer-placeholder--cta {
+    color: var(--theia-textLink-foreground);
+    font-style: normal;
+}
+
+.opennuts-explorer-placeholder--cta:hover {
+    color: var(--theia-textLink-activeForeground);
+}
+
+.opennuts-explorer-placeholder--info {
+    /* default styling: descriptionForeground, italic */
+}
+
+.opennuts-explorer-placeholder--error {
+    color: var(--theia-errorForeground);
+    font-style: normal;
+}

@@ -1,0 +1,84 @@
+/* Styles for the OpenNuts 3D viewer widget. */
+
+.opennuts-viewer .opennuts-viewer-root {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    background: var(--theia-editor-background);
+    color: var(--theia-editor-foreground);
+}
+
+.opennuts-viewer .opennuts-viewer-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--theia-editorWidget-border);
+    background: var(--theia-sideBar-background);
+    flex: 0 0 auto;
+}
+
+.opennuts-viewer .opennuts-viewer-status {
+    margin-left: auto;
+    opacity: 0.85;
+    font-family: var(--theia-ui-font-family);
+    font-size: var(--theia-ui-font-size1);
+}
+
+.opennuts-viewer .opennuts-viewer-canvas-host {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.opennuts-viewer canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+    outline: none;
+}
+
+.opennuts-viewer canvas:active { cursor: grabbing; }
+
+.opennuts-viewer .opennuts-viewer-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--theia-descriptionForeground);
+    background: rgba(0, 0, 0, 0.25);
+    pointer-events: none;
+    padding: 16px;
+    font-style: italic;
+}
+
+.opennuts-viewer .opennuts-viewer-diags {
+    flex: 0 0 auto;
+    max-height: 30%;
+    overflow-y: auto;
+    border-top: 1px solid var(--theia-editorWidget-border);
+    background: var(--theia-editor-background);
+    padding: 4px 8px;
+    font-family: var(--theia-code-font-family);
+    font-size: var(--theia-code-font-size);
+}
+
+.opennuts-viewer .opennuts-diag {
+    display: grid;
+    grid-template-columns: 80px 60px 1fr;
+    gap: 6px;
+    align-items: baseline;
+    padding: 2px 0;
+}
+
+.opennuts-viewer .opennuts-diag-pos { opacity: 0.6; }
+
+.opennuts-viewer .opennuts-diag-error   strong { color: var(--theia-errorForeground); }
+.opennuts-viewer .opennuts-diag-warning strong { color: var(--theia-warningForeground); }
+.opennuts-viewer .opennuts-diag-info    strong { color: var(--theia-infoForeground); }
+.opennuts-viewer .opennuts-diag-hint    strong { color: var(--theia-disabledForeground); }

@@ -1,0 +1,82 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Allow the workflow to publish a Pages site and request the
+# OIDC token that ``actions/deploy-pages`` exchanges for the
+# deployment credential.
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Only one in-flight deploy at a time; do not cancel a running
+# deploy so half-uploaded artifacts cannot leave the site broken.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build static bundle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (with sibling submodules)
+        uses: actions/checkout@v4
+        with:
+          # opennuts-app is a submodule of a superproject that also
+          # contains opennuts-core/ and schemlang/. When this repo is
+          # checked out standalone the recursive flag is a no-op.
+          submodules: recursive
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # Theia's native-module rebuild for the browser target needs
+      # python + build-essential which are preinstalled on the GitHub
+      # ubuntu-latest image. No extra system deps required.
+
+      - name: Install workspace deps
+        run: npm install --legacy-peer-deps
+
+      - name: Build OpenNuts extension + browser bundle
+        # build:opennuts -> tsc (extension)
+        # build:browser   -> theia rebuild + theia build (frontend webpack)
+        # copy-wasm.js and the webpack CopyPlugin tolerate missing
+        # sibling WASM artifacts, so this still produces a valid
+        # static site even before the kernel submodule is wired in.
+        run: npm run build:browser
+
+      - name: Make the bundle GitHub-Pages friendly
+        # Pages does not serve directory indexes, so theia's
+        # SPA-style routing needs a 404.html fallback that loads the
+        # same index.html shell. Also disable Jekyll processing.
+        run: |
+          touch browser-app/lib/frontend/.nojekyll
+          cp browser-app/lib/frontend/index.html browser-app/lib/frontend/404.html
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload static artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: browser-app/lib/frontend
+
+  deploy:
+    name: Deploy to Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
