@@ -38,9 +38,19 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      # Theia's native-module rebuild for the browser target needs
-      # python + build-essential which are preinstalled on the GitHub
-      # ubuntu-latest image. No extra system deps required.
+      - name: Install Theia native-module build deps
+        # Theia pulls in node-gyp addons that probe pkg-config for X11
+        # / xkbfile / libsecret headers even when the eventual target
+        # is browser-only:
+        #   - native-keymap -> x11, xkbfile
+        #   - keytar        -> libsecret-1
+        # python3 + build-essential are already on ubuntu-latest.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libx11-dev \
+            libxkbfile-dev \
+            libsecret-1-dev
 
       - name: Install workspace deps
         run: npm install --legacy-peer-deps
