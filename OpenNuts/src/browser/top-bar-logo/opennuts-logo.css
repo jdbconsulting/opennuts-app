@@ -1,0 +1,76 @@
+/* ---------------------------------------------------------------
+ * OpenNuts top-bar logo
+ *
+ * Replaces Theia's stock 32x18 ``#theia:icon`` element on the far
+ * left of ``#theia-top-panel`` with a 16x16 brand mark (matches
+ * ``--theia-icon-size`` -- the same size File/Edit/View glyphs use
+ * elsewhere, which keeps the optical baseline consistent).
+ *
+ * Rendering notes:
+ *
+ *   - The glyph is INLINE SVG, not ``<img src=".../icon.svg">``. CSS
+ *     ``filter`` and other effects rasterise <img> elements and
+ *     produce visibly blurry SVGs, so we go straight to the SVG node.
+ *   - The size is a hard integer (16px) and the chip's horizontal
+ *     padding is even (6px) so the glyph lands on whole pixels at
+ *     1x. At higher DPRs the browser's vector renderer handles
+ *     sub-pixel positioning natively.
+ *   - No ``filter: drop-shadow`` -- it's both unnecessary (the cyan
+ *     hex glyph reads fine on every Theia theme) and a known source
+ *     of SVG-blurring on Chrome.
+ * --------------------------------------------------------------- */
+
+.opennuts-top-bar-logo.theia-icon {
+    width: auto;
+    height: var(--theia-private-menubar-height);
+    margin: 0;
+    padding: 0 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    /* Pull the chip up against the window edge -- Theia's stock
+       ``.theia-icon`` adds ``margin-left: 8px`` which leaves an
+       awkward gap to the window border. */
+    margin-left: 0;
+    outline: none;
+    border-radius: 4px;
+    transition: background-color 80ms ease-in-out;
+}
+
+.opennuts-top-bar-logo.theia-icon:hover,
+.opennuts-top-bar-logo.theia-icon:focus-visible {
+    background: var(--theia-menubar-selectionBackground);
+}
+
+.opennuts-top-bar-logo.theia-icon:focus-visible {
+    outline: 1px solid var(--theia-focusBorder);
+    outline-offset: -1px;
+}
+
+.opennuts-top-bar-logo.theia-icon:active {
+    background: var(--theia-menubar-selectionBackground);
+    opacity: 0.85;
+}
+
+.opennuts-top-bar-logo__glyph {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    pointer-events: none;
+}
+
+.opennuts-top-bar-logo__glyph > svg {
+    width: 16px;
+    height: 16px;
+    display: block;
+    /* ``geometricPrecision`` tells the rasteriser to optimise for
+       accurate shape outlines over speed -- exactly what we want for
+       a tiny 16x16 brand glyph that has to look crisp. */
+    shape-rendering: geometricPrecision;
+}

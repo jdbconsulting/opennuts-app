@@ -1,0 +1,155 @@
+/* ---------------------------------------------------------------
+ * OpenNuts Account chip (top-bar dropdown trigger)
+ *
+ * The chip lives inside ``#theia-top-panel`` -- the same flex
+ * container that holds the Theia logo and the main menu bar
+ * (``#theia:menubar``). We piggyback on Theia's design tokens so
+ * light / dark / High-Contrast themes all work out of the box.
+ *
+ * Positioning strategy:
+ *
+ *   - ``order: 999`` makes the chip sort after every other top-bar
+ *     widget regardless of the order they were added to the shell.
+ *   - ``margin-left: auto`` consumes all remaining flex slack on its
+ *     left, parking the chip flush with the right edge of the panel.
+ *
+ * Visual strategy:
+ *
+ *   - Padding, line-height, border-radius and hover background mirror
+ *     ``.lm-MenuBar-item`` (see @theia/core/src/browser/style/menus.css)
+ *     so the chip is indistinguishable from a real menu-bar entry.
+ *   - The avatar / codicon are clamped to ``--theia-icon-size`` so
+ *     they match the menu icons used elsewhere in the IDE.
+ * --------------------------------------------------------------- */
+
+.opennuts-account-menu {
+    order: 999;
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    height: var(--theia-private-menubar-height);
+    padding: 0 8px 0 4px;
+    /* Defensive against Theia layout state restore poking inline
+       styles onto top-panel children: */
+    flex: 0 0 auto;
+    background: transparent;
+}
+
+.opennuts-account-menu__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: calc(var(--theia-private-menubar-height) - 6px);
+    padding: 0 8px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: var(--theia-ui-font-size1);
+    line-height: var(--theia-content-line-height);
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    appearance: none;
+    -webkit-appearance: none;
+    /* Theia menubar items don't have an outline by default; we replace
+       it with the same focus ring used by tab bar buttons. */
+    outline: none;
+}
+
+.opennuts-account-menu__chip:hover:not(:disabled),
+.opennuts-account-menu__chip:focus-visible:not(:disabled) {
+    background: var(--theia-menubar-selectionBackground);
+    color: var(--theia-menubar-selectionForeground);
+}
+
+.opennuts-account-menu__chip:focus-visible {
+    outline: 1px solid var(--theia-focusBorder);
+    outline-offset: -1px;
+}
+
+.opennuts-account-menu__chip:active:not(:disabled) {
+    background: var(--theia-menubar-selectionBackground);
+    color: var(--theia-menubar-selectionForeground);
+    opacity: 0.9;
+}
+
+.opennuts-account-menu__chip:disabled {
+    cursor: default;
+    opacity: var(--theia-mod-disabled-opacity);
+}
+
+/* ----- Icons & avatar ----- */
+
+.opennuts-account-menu__icon {
+    flex: 0 0 auto;
+    width: var(--theia-icon-size);
+    height: var(--theia-icon-size);
+    line-height: var(--theia-icon-size);
+    font-size: var(--theia-icon-size);
+    text-align: center;
+}
+
+.opennuts-account-menu__avatar {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    object-fit: cover;
+    /* Subtle ring picks the avatar out of dark themes without looking
+       like a "selected" affordance. */
+    box-shadow: 0 0 0 1px var(--theia-menubar-border, transparent);
+    background: var(--theia-input-background, transparent);
+}
+
+/* ----- Label ----- */
+
+.opennuts-account-menu__label {
+    flex: 0 1 auto;
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* On narrow viewports / Electron windows, drop the label and keep just
+   the avatar -- same trick the chat input row uses. */
+@media (max-width: 720px) {
+    .opennuts-account-menu__chip--authenticated .opennuts-account-menu__label {
+        display: none;
+    }
+}
+
+/* ----- Caret ----- */
+
+.opennuts-account-menu__caret {
+    flex: 0 0 auto;
+    font-size: 11px;
+    width: 11px;
+    height: 11px;
+    line-height: 11px;
+    opacity: 0.75;
+}
+
+.opennuts-account-menu__chip:hover .opennuts-account-menu__caret,
+.opennuts-account-menu__chip:focus-visible .opennuts-account-menu__caret {
+    opacity: 1;
+}
+
+/* ----- State-specific tweaks ----- */
+
+.opennuts-account-menu__chip--loading {
+    cursor: progress;
+}
+
+.opennuts-account-menu__chip--anonymous {
+    /* Treat anonymous like a call-to-action: nudge the user's eye
+       without screaming. Falls back gracefully on themes that don't
+       expose ``--theia-textLink-foreground``. */
+    color: var(--theia-textLink-foreground, inherit);
+}
+
+.opennuts-account-menu__chip--anonymous:hover:not(:disabled) {
+    color: var(--theia-menubar-selectionForeground);
+}

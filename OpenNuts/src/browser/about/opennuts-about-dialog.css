@@ -1,0 +1,114 @@
+/* ---------------------------------------------------------------
+ * OpenNuts "About" dialog styles
+ *
+ * Layered on top of Theia's stock ``about.css`` (which provides
+ * ``.theia-aboutDialog`` and its child rules). We scope everything
+ * to ``.opennuts-about`` so a future Theia version that reshuffles
+ * the upstream classes can't accidentally pull this block apart.
+ *
+ * All colours come from the active Theia theme via the existing
+ * ``--theia-*`` custom properties so light, dark and high-contrast
+ * themes pick the right palette automatically.
+ * --------------------------------------------------------------- */
+
+.theia-aboutDialog .opennuts-about {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 4px 0 12px 0;
+    /* Cap the width so the tagline wraps at a readable length even on
+       a maximised window (Theia dialogs grow to fit content). */
+    max-width: 520px;
+}
+
+.opennuts-about__brand {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.opennuts-about__logo {
+    flex: 0 0 auto;
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+    /* The icon is a flat cyan vector on transparent background; a
+       subtle drop shadow lifts it off both light and dark dialogs
+       without competing with the brand colour. */
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+}
+
+.opennuts-about__brand-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.opennuts-about__title {
+    margin: 0;
+    font-size: 24px;
+    line-height: 1.1;
+    font-weight: 600;
+    color: var(--theia-foreground);
+}
+
+.opennuts-about__tagline {
+    margin: 0;
+    color: var(--theia-descriptionForeground);
+    font-size: var(--theia-ui-font-size1);
+    line-height: 1.45;
+}
+
+/* ----- Attribution rows ----- */
+
+.opennuts-about__attribution {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    grid-row-gap: 4px;
+    grid-column-gap: 12px;
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 4px;
+    background: var(--theia-editorWidget-background, transparent);
+    border: 1px solid var(--theia-editorWidget-border, transparent);
+    font-size: var(--theia-ui-font-size1);
+}
+
+.opennuts-about__attribution dt {
+    color: var(--theia-descriptionForeground);
+    font-weight: 500;
+}
+
+.opennuts-about__attribution dd {
+    margin: 0;
+    color: var(--theia-foreground);
+}
+
+.opennuts-about__attribution a {
+    color: var(--theia-textLink-foreground);
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.opennuts-about__attribution a:hover,
+.opennuts-about__attribution a:focus-visible {
+    color: var(--theia-textLink-activeForeground);
+    text-decoration: underline;
+    outline: none;
+}
+
+.opennuts-about__revision {
+    font-family: var(--theia-monospace-font-family, monospace);
+    font-size: 0.92em;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: var(--theia-textBlockQuote-background, var(--theia-input-background, transparent));
+    color: var(--theia-foreground);
+    white-space: nowrap;
+}
+
+.opennuts-about__build-date {
+    color: var(--theia-descriptionForeground);
+    font-size: 0.92em;
+}

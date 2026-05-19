@@ -1,0 +1,208 @@
+/* ---------------------------------------------------------------
+ * OpenNuts Light theme
+ *
+ * Drop-in skin on top of Theia's "Light (Theia)" colour theme.
+ * The companion contribution (``theme/opennuts-light-theme-
+ * contribution.ts``) registers the theme with ``ThemeService`` and
+ * toggles the ``opennuts-light`` class on ``document.body`` when
+ * the user selects it from the Theia colour-theme picker. Every
+ * rule below is scoped under that class so it has no effect when
+ * a different theme is active.
+ *
+ * Goals
+ * -----
+ *
+ *   1. Strong, modern borders on every major layout seam so panels
+ *      never bleed into one another. In particular the right edge
+ *      of a split editor group must never be confusable with the
+ *      Monaco scrollbar slider (the original "two editors side by
+ *      side -- which line is the scrollbar?" complaint).
+ *
+ *   2. A sidebar background that stays visibly distinct from the
+ *      white editor area on low-contrast monitors. The upstream
+ *      ``sideBar.background`` (#F3F3F3) vs ``editor.background``
+ *      (#FFFFFF) gap is ~5 % luminance and disappears on cheap
+ *      panels; bumping the sidebar to #E5E5E5 and adding a hard
+ *      border makes the seam unambiguous.
+ *
+ *   3. A Monaco editor scrollbar dark enough to read at a glance.
+ *
+ * Approach
+ * --------
+ *
+ *   - Override the ``--theia-*`` colour custom properties on the
+ *     scoping class. CSS variable cascade then propagates the new
+ *     values to every Theia/Monaco rule that already references
+ *     them (``sidepanel.css``, ``tabs.css``, ``status-bar.css``,
+ *     ``view-container.css``, ...) without us having to chase each
+ *     individual selector.
+ *
+ *   - Add a small number of explicit border rules for places that
+ *     don't currently reference a variable (e.g. the very outer
+ *     edge of ``#theia-left-content-panel``).
+ *
+ *   - For Monaco's editor scrollbar -- whose slider colour is set
+ *     as an *inline* style from Monaco's own theme registry and is
+ *     therefore beyond the reach of CSS variables -- override the
+ *     inner ``.slider`` background with ``!important``.
+ *
+ * Colour palette
+ * --------------
+ *
+ *   #8C8C8C   focus accent for inputs / widgets
+ *   #A0A0A0   primary layout seam (sidebar ↔ editor, editor
+ *             group ↔ editor group, editor ↔ bottom panel, status
+ *             bar ↔ editor, top of titlebar, drag handles)
+ *   #BFBFBF   secondary seam (view-container parts, tab divider,
+ *             input borders, generic widget borders)
+ *   #E5E5E5   sidebar / tab-area background (vs #F3F3F3 upstream)
+ *   #D6D6D6   sidebar section header background
+ *   #E0E0E0   inactive tab background
+ *
+ * --------------------------------------------------------------- */
+
+body.opennuts-light {
+    /* --- Primary seams ----------------------------------------- */
+    --theia-editorGroup-border: #A0A0A0;
+    --theia-activityBar-border: #A0A0A0;
+    --theia-panel-border: #A0A0A0;
+    --theia-statusBar-border: #A0A0A0;
+    --theia-statusBar-noFolderBorder: #A0A0A0;
+    --theia-titleBar-border: #A0A0A0;
+    --theia-editorGroupHeader-tabsBorder: #A0A0A0;
+    --theia-window-activeBorder: #A0A0A0;
+
+    /* --- Secondary seams --------------------------------------- */
+    --theia-sideBarSectionHeader-border: #BFBFBF;
+    --theia-editorWidget-border: #BFBFBF;
+    --theia-input-border: #BFBFBF;
+    --theia-dropdown-border: #BFBFBF;
+    --theia-tab-border: #BFBFBF;
+    --theia-panelInput-border: #BFBFBF;
+    --theia-contrastBorder: #BFBFBF;
+    --theia-notifications-border: #BFBFBF;
+    --theia-menu-border: #BFBFBF;
+
+    /* --- Backgrounds (darken the sidebar group) ---------------- */
+    --theia-sideBar-background: #E5E5E5;
+    --theia-sideBarSectionHeader-background: #D6D6D6;
+    --theia-editorGroupHeader-tabsBackground: #E5E5E5;
+    --theia-tab-inactiveBackground: #E0E0E0;
+    --theia-tab-unfocusedActiveBackground: #F2F2F2;
+
+    /* --- Scrollbar slider (perfect-scrollbar + non-Monaco
+     *     ::-webkit-scrollbar). Monaco's editor scrollbar is
+     *     overridden separately below because Monaco sets the
+     *     slider colour as an inline style.
+     * ---------------------------------------------------------- */
+    --theia-scrollbarSlider-background: rgba(40, 40, 40, 0.30);
+    --theia-scrollbarSlider-hoverBackground: rgba(40, 40, 40, 0.50);
+    --theia-scrollbarSlider-activeBackground: rgba(40, 40, 40, 0.70);
+}
+
+/* --- Side panel right/left edge ----------------------------------
+ *
+ * Theia's upstream rule
+ *
+ *     #theia-left-content-panel > .lm-Panel {
+ *         border-right: var(--theia-panel-border-width) solid
+ *             var(--theia-activityBar-border);
+ *     }
+ *
+ * (in ``sidepanel.css``) targets a Lumino ``Panel`` child, but the
+ * actual side-panel widget is a ``DockPanel`` (no ``.lm-Panel``
+ * class), so it never matches. Without this rule the Explorer's
+ * right edge has nothing drawing a seam against the editor area
+ * -- only the sash and a 1 px gap.
+ *
+ * Targeting the side panel directly by id gives every side-panel
+ * view (Explorer, Search, Source Control, ...) a clean hard edge
+ * on the editor side. ``box-sizing: border-box`` keeps the panel's
+ * outer width unchanged so Lumino's pixel-perfect layout machinery
+ * is undisturbed (and -- importantly -- so the border lands at the
+ * panel's true right edge instead of 1 px past it, which would
+ * stack with any border on the outer wrapper into a visible 2 px
+ * line).
+ *
+ * Collapsed case: when the side panel is collapsed the side-panel
+ * widget is hidden and only the activity bar is visible. The
+ * activity bar's dark ``#2C2C2C`` background already provides
+ * strong contrast against the white editor area, so no extra
+ * border is needed there.
+ * ----------------------------------------------------------------- */
+
+body.opennuts-light #theia-left-side-panel {
+    border-right: 0px solid var(--theia-activityBar-border);
+    box-sizing: border-box;
+}
+
+body.opennuts-light #theia-right-side-panel {
+    border-left: 1px solid var(--theia-activityBar-border);
+    box-sizing: border-box;
+}
+
+/* The bottom panel uses ``--theia-panel-border`` for *intra-panel*
+ * separators only; the top edge against the editor is unbordered.
+ * Add it explicitly so the editor area always closes off cleanly
+ * above the bottom panel. */
+body.opennuts-light #theia-bottom-content-panel {
+    border-top: 0px solid var(--theia-panel-border);
+}
+
+/* --- Sash (split-pane drag handles) ------------------------------
+ *
+ * The default sash is invisible until hovered, so users can't tell
+ * which seam they can grab to resize a pane. Mark it as a faint
+ * line at rest and keep the upstream focus colour on hover. */
+
+body.opennuts-light .lm-SplitPanel > .lm-SplitPanel-handle {
+    background-color: var(--theia-activityBar-border);
+}
+
+body.opennuts-light .lm-SplitPanel > .lm-SplitPanel-handle:hover {
+    background-color: var(--theia-sash-hoverBorder);
+}
+
+/* --- Monaco editor scrollbar slider ------------------------------
+ *
+ * Monaco renders its scrollbar slider with an *inline*
+ * ``background-color`` style that's pulled from its own theme
+ * registry; the ``--theia-scrollbarSlider-*`` variables above can't
+ * reach it. Override with ``!important`` so the editor scrollbar
+ * is dark enough to never be mistaken for the edge of a split
+ * editor pane (the original bug).
+ *
+ * Selectors mirror Monaco's own scrollbar DOM: every editor (and
+ * any other monaco-scrollable surface, e.g. peek widgets) wraps
+ * its content in ``.monaco-scrollable-element`` and renders the
+ * draggable thumb as ``.slider`` inside ``.scrollbar``.
+ * ----------------------------------------------------------------- */
+
+body.opennuts-light .monaco-scrollable-element > .scrollbar > .slider {
+    background: rgba(40, 40, 40, 0.40) !important;
+}
+
+body.opennuts-light .monaco-scrollable-element > .scrollbar:hover > .slider,
+body.opennuts-light .monaco-scrollable-element > .scrollbar > .slider:hover {
+    background: rgba(40, 40, 40, 0.60) !important;
+}
+
+body.opennuts-light .monaco-scrollable-element > .scrollbar > .slider.active {
+    background: rgba(40, 40, 40, 0.80) !important;
+}
+
+/* --- View-container parts in the sidebar -------------------------
+ *
+ * Theia draws a 1 px inset shadow at the top of each view-container
+ * part header (see ``view-container.css``). Reinforce it with a
+ * matching bottom border on every collapsed/expanded part so that
+ * adjacent parts visually click apart even when the section header
+ * shadow is overlaid by the part below it. */
+
+body.opennuts-light .theia-view-container .part {
+    border-bottom: 1px solid var(--theia-sideBarSectionHeader-border);
+}
+
+body.opennuts-light .theia-view-container .part:last-child {
+    border-bottom: none;
+}

@@ -1,82 +1,58 @@
 /**
- * IndexedDB-backed persistence for ``FileSystemDirectoryHandle``s.
+ * Browser-side helpers for ``FileSystemDirectoryHandle`` permissions.
  *
- * ``FileSystemDirectoryHandle`` is structured-cloneable, so we can put
- * the handle straight into IndexedDB without serializing it. After a
- * reload we read the handle back, then call ``queryPermission`` /
- * ``requestPermission`` to re-establish access (Chrome remembers the
- * grant across the same origin + same session for a couple of weeks,
- * but the user might have to click "allow" again).
+ * Local folders mounted via the File System Access API are *not*
+ * persisted across page reloads. Even though
+ * ``FileSystemDirectoryHandle`` is structured-cloneable and could in
+ * principle be stashed in IndexedDB, restoring it requires the user
+ * to re-confirm the permission grant via a user-gesture-driven prompt
+ * (Chrome's grant is per-session). Hiding the resulting prompt behind
+ * an "implicit rehydrate" left ghost rows in the explorer after every
+ * reload -- rows the user did not consciously open. Treating each
+ * session as a clean slate matches the FSA permission lifecycle and
+ * eliminates the ghosts entirely; users re-pick the folder, which is
+ * the same user gesture they would have needed to grant the
+ * permission anyway.
  *
- * The schema is intentionally tiny: a single object store
- * ``handles`` keyed by mount id, value is ``{ id, label, handle }``.
+ * This module is therefore intentionally minimal:
+ *
+ *   - ``ensureHandlePermission`` checks/requests read+write permission
+ *     on a handle the user just picked.
+ *   - ``clearPersistedLocalMounts`` deletes the legacy IndexedDB
+ *     database (``opennuts-local-mounts``) so users upgrading from a
+ *     build that did persist don't see stale data linger.
  */
 
-const DB_NAME = 'opennuts-local-mounts';
-const STORE = 'handles';
-const VERSION = 1;
+const LEGACY_DB_NAME = 'opennuts-local-mounts';
 
-export interface PersistedMount {
-    readonly id: string;
-    readonly label: string;
-    readonly handle: FileSystemDirectoryHandle;
-}
-
-async function openDb(): Promise<IDBDatabase> {
-    return new Promise((resolve, reject) => {
-        const request = indexedDB.open(DB_NAME, VERSION);
-        request.onupgradeneeded = () => {
-            const db = request.result;
-            if (!db.objectStoreNames.contains(STORE)) {
-                db.createObjectStore(STORE, { keyPath: 'id' });
-            }
-        };
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error ?? new Error('IndexedDB open failed'));
+/**
+ * Drop the legacy mount-handle IndexedDB database, if it exists.
+ *
+ * Safe to call unconditionally on every startup: ``deleteDatabase``
+ * is a no-op when the database doesn't exist. We swallow blocked /
+ * errored callbacks (rather than rejecting) because we never want
+ * cleanup to break the IDE -- the user can always re-pick their
+ * folder regardless.
+ */
+export async function clearPersistedLocalMounts(): Promise<void> {
+    await new Promise<void>(resolve => {
+        let request: IDBOpenDBRequest;
+        try {
+            request = indexedDB.deleteDatabase(LEGACY_DB_NAME);
+        } catch {
+            resolve();
+            return;
+        }
+        request.onsuccess = () => resolve();
+        // ``onblocked`` fires if another tab still holds the DB open;
+        // we don't want to wait forever in that case, just move on.
+        request.onblocked = () => resolve();
+        request.onerror = () => resolve();
     });
-}
-
-async function withStore<T>(
-    mode: IDBTransactionMode,
-    op: (store: IDBObjectStore) => Promise<T> | T,
-): Promise<T> {
-    const db = await openDb();
-    try {
-        return await new Promise<T>((resolve, reject) => {
-            const tx = db.transaction(STORE, mode);
-            const store = tx.objectStore(STORE);
-            Promise.resolve(op(store)).then(resolve, reject);
-            tx.onerror = () => reject(tx.error ?? new Error('IndexedDB tx failed'));
-            tx.onabort = () => reject(tx.error ?? new Error('IndexedDB tx aborted'));
-        });
-    } finally {
-        db.close();
-    }
-}
-
-function reqToPromise<T>(req: IDBRequest<T>): Promise<T> {
-    return new Promise((resolve, reject) => {
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error ?? new Error('IndexedDB request failed'));
-    });
-}
-
-export async function listPersistedMounts(): Promise<PersistedMount[]> {
-    return withStore('readonly', store => reqToPromise(store.getAll()) as Promise<PersistedMount[]>);
-}
-
-export async function persistMount(mount: PersistedMount): Promise<void> {
-    await withStore('readwrite', store => {
-        return reqToPromise(store.put(mount));
-    });
-}
-
-export async function forgetMount(id: string): Promise<void> {
-    await withStore('readwrite', store => reqToPromise(store.delete(id)));
 }
 
 /**
- * Re-acquire read/write permission on a previously-persisted handle.
+ * Re-acquire read/write permission on a freshly-picked handle.
  * Returns true if the user (silently or interactively) granted it.
  */
 export async function ensureHandlePermission(

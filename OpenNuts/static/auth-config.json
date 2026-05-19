@@ -2,5 +2,6 @@
   "auth0Domain": "dev-ff4fpyree0snqror.us.auth0.com",
   "auth0ClientId": "KpTNzClrRmdCRtiK95GJvZjkOW8fuHqs",
   "auth0Audience": "https://api.opennuts.com",
-  "apiBaseUrl": "https://pxfm5quemi66sqw6mzpfpa4yra0eksgr.lambda-url.us-west-2.on.aws"
+  "apiBaseUrl": "https://pxfm5quemi66sqw6mzpfpa4yra0eksgr.lambda-url.us-west-2.on.aws",
+  "aiProxyBaseUrl": "https://6kuf6vhgl7bdyaszvbdhmmbude0bjqcy.lambda-url.us-west-2.on.aws"
 }

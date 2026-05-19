@@ -9,15 +9,26 @@
  *   - Adds the "OpenNuts: Open Local Folder…" command that:
  *       1. asks the browser for a directory handle (showDirectoryPicker),
  *       2. requests readwrite permission,
- *       3. mounts it in the provider with a fresh UUID root-id,
- *       4. persists the handle in IndexedDB for next session,
- *       5. adds the mount as a Theia workspace root.
+ *       3. mounts it in the provider with a fresh UUID root-id.
+ *     The mount lives only in the provider's in-memory registry; the
+ *     explorer pulls from ``provider.listMounts()`` as its source of
+ *     truth, so there is no need (and good reason not -- see below)
+ *     to thread the URI through ``WorkspaceService.addRoot``.
  *
- *   - On frontend startup, rehydrates persisted handles (without
- *     prompting for permission yet -- a permission prompt requires a
- *     user gesture, so we wait for the first read/write to ask).
+ *   - On frontend startup, scrubs the workspace state of stale entries
+ *     left over from earlier builds that did register local mounts as
+ *     workspace roots. Theia's ``WorkspaceData.transformToRelative``
+ *     unconditionally rewrites every root URI with ``.withScheme('file')``
+ *     before persisting it to the ``.theia-workspace`` file, so an
+ *     ``opennuts-local:/<uuid>/`` root saved by a previous session
+ *     comes back as ``file:///<uuid>/`` on reload, unresolvable but
+ *     still pushed into ``WorkspaceService._roots`` as a synthetic
+ *     ``FileStat.dir(path)`` -- which is the "ghost folder" the user
+ *     used to see in the BROWSER STORAGE section. Cleanup also clears
+ *     the legacy IndexedDB mount cache from even earlier builds.
  *
- *   - Adds the "OpenNuts: Forget Local Folder…" command for cleanup.
+ *   - Adds the "OpenNuts: Forget Local Folder…" command for in-session
+ *     cleanup.
  *
  * The contribution is intentionally feature-flagged: if the browser
  * doesn't expose ``window.showDirectoryPicker`` (Safari, Firefox <111
@@ -35,17 +46,16 @@ import {
 import { FrontendApplicationContribution } from '@theia/core/lib/browser';
 import URI from '@theia/core/lib/common/uri';
 import { WorkspaceService } from '@theia/workspace/lib/browser';
+import { FileService } from '@theia/filesystem/lib/browser/file-service';
 
 import {
     LocalFileSystemProvider,
     LocalMount,
-    localMountRootUri,
+    OPENNUTS_LOCAL_SCHEME,
 } from './local-fs-provider';
 import {
+    clearPersistedLocalMounts,
     ensureHandlePermission,
-    forgetMount,
-    listPersistedMounts,
-    persistMount,
 } from './local-fs-store';
 
 export const OPEN_LOCAL_FOLDER: Command = {
@@ -80,6 +90,9 @@ export class LocalFsContribution
     @inject(WorkspaceService)
     protected readonly workspaceService!: WorkspaceService;
 
+    @inject(FileService)
+    protected readonly fileService!: FileService;
+
     @inject(MessageService)
     protected readonly messageService!: MessageService;
 
@@ -95,24 +108,85 @@ export class LocalFsContribution
     }
 
     async onStart(): Promise<void> {
-        // Rehydrate persisted mounts without prompting for permissions.
-        // The permission prompt requires a user gesture, so the first
-        // actual file access (driven by user interaction in Theia, like
-        // expanding the folder in the navigator) is where we'd request
-        // it. For now we just register the mount; if permission has
-        // been revoked the navigator will surface a clear error.
+        // Local folders are session-scoped on purpose: the File System
+        // Access API requires a user-gesture-driven permission prompt
+        // to access a directory handle, and we can't fire that prompt
+        // on app boot. The user re-picks any folder they want via
+        // "OpenNuts: Open Local Folder…" on each session.
+        //
+        // We must wait for ``workspaceService.ready`` before reading
+        // ``tryGetRoots()`` -- it returns an empty array until
+        // ``doInit`` finishes computing roots from the saved workspace
+        // file, and FrontendApplicationContribution.onStart() hooks
+        // race with the workspace service's own initialization.
         try {
-            const persisted = await listPersistedMounts();
-            for (const mount of persisted) {
-                this.provider.addMount({
-                    id: mount.id,
-                    label: mount.label,
-                    handle: mount.handle,
-                });
-            }
-            console.info(`[OpenNuts local] rehydrated ${persisted.length} local mount(s)`);
+            await this.workspaceService.ready;
+            await this.cleanupStaleWorkspaceRoots();
         } catch (err) {
-            console.warn('[OpenNuts local] failed to rehydrate persisted mounts', err);
+            console.warn('[OpenNuts local] failed to clean up stale workspace roots', err);
+        }
+        try {
+            await clearPersistedLocalMounts();
+        } catch (err) {
+            console.warn('[OpenNuts local] failed to clear legacy mount cache', err);
+        }
+    }
+
+    /**
+     * Drop two classes of orphan from the workspace:
+     *
+     *   1. Any ``opennuts-local://`` root sitting in ``_roots``. On a
+     *      fresh session the provider has no mounted handles, so the
+     *      root is unresolvable; ``computeRoots`` synthesises a
+     *      ``FileStat.dir`` placeholder that the explorer would
+     *      otherwise display.
+     *
+     *   2. Any non-OPFS ``file://`` root that fails ``fileService.exists``.
+     *      These are the post-mangle ghosts described in the class
+     *      header: an ``opennuts-local:/<uuid>/`` (or
+     *      ``opennuts-cloud:/<id>/``) URI that an older build pushed
+     *      through ``addRoot`` came back as ``file:///<uuid>/`` because
+     *      ``WorkspaceData.transformToRelative`` rewrites every root
+     *      with ``.withScheme('file')`` before serialising. They never
+     *      resolve in OPFS, so they're safe to drop. We deliberately
+     *      keep the OPFS root (``file:///``) and any legitimate OPFS
+     *      subfolder the user did open as a workspace folder.
+     *
+     * If there's nothing to drop -- the common case for a single-root
+     * OPFS workspace -- we avoid touching the workspace file (which
+     * would otherwise pointlessly upgrade it to an untitled multi-root
+     * workspace via ``spliceRoots``'s implicit ``save``).
+     */
+    private async cleanupStaleWorkspaceRoots(): Promise<void> {
+        const workspace = this.workspaceService.workspace;
+        if (!workspace || workspace.isDirectory) {
+            // Single-root workspace: ``_roots`` reflects ``_workspace``
+            // directly, no persisted multi-root file to scrub.
+            return;
+        }
+        const roots = this.workspaceService.tryGetRoots();
+        const opfsRootStr = new URI('file:///').toString();
+        const keep: URI[] = [];
+        for (const root of roots) {
+            const uri = new URI(root.resource.toString());
+            if (uri.scheme === OPENNUTS_LOCAL_SCHEME) {
+                continue;
+            }
+            if (uri.scheme === 'file' && uri.toString() !== opfsRootStr) {
+                let resolves = false;
+                try {
+                    resolves = await this.fileService.exists(uri);
+                } catch {
+                    resolves = false;
+                }
+                if (!resolves) {
+                    continue;
+                }
+            }
+            keep.push(uri);
+        }
+        if (keep.length !== roots.length) {
+            await this.workspaceService.spliceRoots(0, roots.length, ...keep);
         }
     }
 
@@ -148,25 +222,18 @@ export class LocalFsContribution
 
         const id = generateMountId();
         const mount: LocalMount = { id, label: handle.name, handle };
+        // Source of truth for the LOCAL FOLDERS section is the
+        // provider's in-memory mount map; the explorer model
+        // subscribes to ``onDidChangeMounts`` and rebuilds the tree
+        // when ``addMount`` fires. We deliberately do NOT call
+        // ``workspaceService.addRoot`` here -- Theia's workspace file
+        // serialisation rewrites every URI to ``file://`` (see
+        // ``WorkspaceData.transformToRelative``), which would re-emerge
+        // as a ghost ``file:///<uuid>/`` row in BROWSER STORAGE on the
+        // next reload. Session-scoped mounts don't need workspace
+        // persistence anyway.
         this.provider.addMount(mount);
-        try {
-            await persistMount({ id, label: handle.name, handle });
-        } catch (err) {
-            // Persistence is best-effort. The mount still works for
-            // this session even if we couldn't write to IndexedDB
-            // (incognito mode, quota, etc.).
-            console.warn('[OpenNuts local] failed to persist mount', err);
-        }
-
-        try {
-            await this.workspaceService.addRoot(localMountRootUri(id));
-            this.messageService.info(`Mounted "${handle.name}".`);
-        } catch (err) {
-            this.messageService.error(
-                `Mounted "${handle.name}" but could not add it to the workspace: `
-                + (err instanceof Error ? err.message : String(err)),
-            );
-        }
+        this.messageService.info(`Mounted "${handle.name}".`);
     }
 
     private async forgetLocalFolderInteractive(): Promise<void> {
@@ -196,25 +263,11 @@ export class LocalFsContribution
     }
 
     private async forgetMount(mount: LocalMount): Promise<void> {
+        // No workspace-root bookkeeping mirrors ``openLocalFolder``:
+        // the LOCAL FOLDERS section is driven entirely by the
+        // provider's mount map, so dropping the mount is sufficient
+        // and the explorer rebuilds via ``onDidChangeMounts``.
         this.provider.removeMount(mount.id);
-        try {
-            await forgetMount(mount.id);
-        } catch (err) {
-            console.warn('[OpenNuts local] failed to delete persisted mount', err);
-        }
-        try {
-            const rootUri = localMountRootUri(mount.id);
-            const roots = this.workspaceService.tryGetRoots();
-            const targetStr = rootUri.toString();
-            // ``URI.toString()`` is canonical so a string comparison
-            // is safe. We only walk the array once.
-            const filtered = roots.filter(r => new URI(r.resource.toString()).toString() !== targetStr);
-            if (filtered.length !== roots.length) {
-                await this.workspaceService.spliceRoots(0, roots.length, ...filtered.map(r => new URI(r.resource.toString())));
-            }
-        } catch (err) {
-            console.warn('[OpenNuts local] failed to splice workspace root', err);
-        }
         this.messageService.info(`Forgot local folder "${mount.label}".`);
     }
 }

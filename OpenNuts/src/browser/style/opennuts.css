@@ -33,7 +33,229 @@
     overflow: hidden;
 }
 
-.opennuts-viewer canvas {
+/* ---- AxisPilot overlay --------------------------------------------
+ * The AxisPilot canvas is positioned by the JS (top: 8px, right: 8px)
+ * so the only thing the stylesheet needs to do is keep it on top of
+ * the main canvas and stop the default browser touch / drag handling
+ * from interfering with its pointer-event-driven interactions.
+ */
+.opennuts-viewer .opennuts-axispilot-canvas {
+    z-index: 5;
+    user-select: none;
+    -webkit-user-select: none;
+    -ms-user-select: none;
+    /* Faint shadow gives the cube some depth against busy 3D scenes
+     * without needing to render shadows in WebGL ourselves. */
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.15));
+    transition: filter 120ms ease-out;
+}
+.opennuts-viewer .opennuts-axispilot-canvas:hover {
+    filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.22));
+}
+
+/* ---- AxisPilot toolbar menu --------------------------------------- */
+.opennuts-viewer .opennuts-axispilot-menu-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    /* Menu-bar feel: pressing the trigger and dragging onto an item
+     * should never paint a text selection across the menu (it would
+     * look like a broken HTML link list). Disable native text
+     * selection across the whole wrapper. */
+    user-select: none;
+    -webkit-user-select: none;
+    -ms-user-select: none;
+}
+
+/* The single "AxisPilot ▾" button that opens the settings menu. The
+ * label and chevron live inside one button now; styling matches the
+ * other toolbar secondary buttons so it reads as a unit. */
+.opennuts-viewer .opennuts-axispilot-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.opennuts-viewer .opennuts-axispilot-button .opennuts-axispilot-button-chevron {
+    font-size: 0.85em;
+    opacity: 0.85;
+}
+
+.opennuts-viewer .opennuts-axispilot-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    min-width: 280px;
+    background: var(--theia-menu-background, var(--theia-editor-background));
+    color: var(--theia-menu-foreground, var(--theia-editor-foreground));
+    border: 1px solid var(--theia-menu-border, var(--theia-editorWidget-border));
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.20);
+    border-radius: 4px;
+    padding: 4px 0;
+    z-index: 50;
+    font-family: var(--theia-ui-font-family);
+    font-size: var(--theia-ui-font-size1);
+}
+.opennuts-viewer .opennuts-axispilot-menu-section {
+    display: flex;
+    flex-direction: column;
+    padding: 2px 0;
+}
+.opennuts-viewer .opennuts-axispilot-menu-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+}
+.opennuts-viewer .opennuts-axispilot-menu-row:hover {
+    background: var(--theia-menu-selectionBackground, rgba(0, 0, 0, 0.06));
+    color: var(--theia-menu-selectionForeground, inherit);
+}
+.opennuts-viewer .opennuts-axispilot-menu-row input {
+    margin: 0;
+    accent-color: var(--theia-button-background);
+}
+.opennuts-viewer .opennuts-axispilot-menu-divider {
+    height: 1px;
+    background: var(--theia-menu-separatorBackground, var(--theia-editorWidget-border));
+    margin: 4px 0;
+}
+.opennuts-viewer .opennuts-axispilot-menu-item {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    color: inherit;
+    border: none;
+    padding: 6px 12px;
+    cursor: pointer;
+    font: inherit;
+}
+.opennuts-viewer .opennuts-axispilot-menu-item:hover {
+    background: var(--theia-menu-selectionBackground, rgba(0, 0, 0, 0.06));
+    color: var(--theia-menu-selectionForeground, inherit);
+}
+/* Use :focus-visible (keyboard focus only) instead of :focus so that
+ * pressing the mouse on an item doesn't leave it visually highlighted
+ * while the user drags onto another item -- otherwise two items would
+ * appear "selected" at the same time during a drag, and the user
+ * can't tell which one is about to activate on release. Hover alone
+ * tracks the cursor cleanly, like the Theia / Windows menu bar. */
+.opennuts-viewer .opennuts-axispilot-menu-item:focus { outline: none; }
+.opennuts-viewer .opennuts-axispilot-menu-item:focus-visible {
+    outline: none;
+    background: var(--theia-menu-selectionBackground, rgba(0, 0, 0, 0.10));
+}
+
+/* ---- GridPilot toolbar menu --------------------------------------- */
+/* The GridPilot dropdown's structure mirrors AxisPilot exactly; the
+ * styles below are kept verbatim under the gridpilot-* class names
+ * (rather than sharing a single rule set) so the two menus can
+ * diverge cosmetically in the future without one menu's tweak
+ * silently affecting the other. */
+.opennuts-viewer .opennuts-gridpilot-menu-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -ms-user-select: none;
+}
+.opennuts-viewer .opennuts-gridpilot-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.opennuts-viewer .opennuts-gridpilot-button .opennuts-gridpilot-button-chevron {
+    font-size: 0.85em;
+    opacity: 0.85;
+}
+.opennuts-viewer .opennuts-gridpilot-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    min-width: 280px;
+    background: var(--theia-menu-background, var(--theia-editor-background));
+    color: var(--theia-menu-foreground, var(--theia-editor-foreground));
+    border: 1px solid var(--theia-menu-border, var(--theia-editorWidget-border));
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.20);
+    border-radius: 4px;
+    padding: 4px 0;
+    z-index: 50;
+    font-family: var(--theia-ui-font-family);
+    font-size: var(--theia-ui-font-size1);
+}
+.opennuts-viewer .opennuts-gridpilot-menu-section {
+    display: flex;
+    flex-direction: column;
+    padding: 2px 0;
+}
+.opennuts-viewer .opennuts-gridpilot-menu-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+}
+.opennuts-viewer .opennuts-gridpilot-menu-row:hover {
+    background: var(--theia-menu-selectionBackground, rgba(0, 0, 0, 0.06));
+    color: var(--theia-menu-selectionForeground, inherit);
+}
+.opennuts-viewer .opennuts-gridpilot-menu-row input {
+    margin: 0;
+    accent-color: var(--theia-button-background);
+}
+.opennuts-viewer .opennuts-gridpilot-menu-divider {
+    height: 1px;
+    background: var(--theia-menu-separatorBackground, var(--theia-editorWidget-border));
+    margin: 4px 0;
+}
+
+/* ---- GridPilot bounded-mode axis labels --------------------------- */
+/* HTML overlay that paints tick numbers along the outside of each
+ * bounded grid. Each label is absolutely positioned at its
+ * world-space anchor's screen projection (computed in
+ * `renderGridLabels`); the negative translate centres the text on
+ * that anchor so axis ticks line up visually with the gridline
+ * they're labelling. Pointer events are disabled so labels never
+ * intercept clicks meant for the WebGL canvas. */
+.opennuts-viewer .opennuts-gridpilot-labels {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    /* Slightly above the rectangle-select overlay so labels stay
+     * legible during a drag-select, but well below the AxisPilot
+     * cube (z-index: 5). */
+    z-index: 3;
+    font-family: var(--theia-ui-font-family);
+    font-size: 11px;
+    font-weight: 500;
+}
+.opennuts-viewer .opennuts-gridpilot-label {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: 1px 4px;
+    color: var(--theia-editor-foreground);
+    background: rgba(255, 255, 255, 0.70);
+    border-radius: 2px;
+    white-space: nowrap;
+    /* The opacity matches the grid's own gray so labels read as
+     * "part of the grid" rather than separately-drawn UI. */
+    opacity: 0.88;
+}
+/* Tint labels with the matching axis colour. Same RGB as the grid
+ * shader's axis lines and the AxisPilot cube faces. */
+.opennuts-viewer .opennuts-gridpilot-label-axis-x { color: #C72424; }
+.opennuts-viewer .opennuts-gridpilot-label-axis-y { color: #2D9036; }
+.opennuts-viewer .opennuts-gridpilot-label-axis-z { color: #2D6BD8; }
+
+/* Main scene canvas only -- the AxisPilot canvas is positioned
+ * absolutely at a fixed size and gets its own width/height/cursor
+ * inline. We use `:not(.opennuts-axispilot-canvas)` so future
+ * canvases drop in cleanly. */
+.opennuts-viewer canvas:not(.opennuts-axispilot-canvas) {
     width: 100%;
     height: 100%;
     display: block;
@@ -41,7 +263,7 @@
     outline: none;
 }
 
-.opennuts-viewer canvas:active { cursor: grabbing; }
+.opennuts-viewer canvas:not(.opennuts-axispilot-canvas):active { cursor: grabbing; }
 
 .opennuts-viewer .opennuts-viewer-overlay {
     position: absolute;
@@ -55,6 +277,35 @@
     pointer-events: none;
     padding: 16px;
     font-style: italic;
+}
+
+/* ---- Rectangle-select overlay -------------------------------------
+ * Painted while the user drags with the ``select`` action. Two
+ * styles: window (left-to-right drag, full-containment selection)
+ * reads as a solid blue rectangle; crossing (right-to-left, any-
+ * touch) reads as a dotted green rectangle. Colours mirror the
+ * SolidWorks / AutoCAD / Fusion convention so users coming from
+ * those tools recognise the gesture instantly.
+ *
+ * ``pointer-events: none`` keeps the overlay from swallowing the
+ * pointer-up that ends the drag (the rectangle is purely visual).
+ * ``box-sizing: border-box`` makes the 1 px border land inside the
+ * div's pixel rect rather than expanding it, so the displayed
+ * outline matches the actual drag rectangle 1:1.
+ */
+.opennuts-viewer .opennuts-viewer-select-rect {
+    position: absolute;
+    z-index: 4;
+    pointer-events: none;
+    box-sizing: border-box;
+}
+.opennuts-viewer .opennuts-viewer-select-rect-window {
+    border: 1px solid #2680e8;
+    background: rgba(38, 128, 232, 0.18);
+}
+.opennuts-viewer .opennuts-viewer-select-rect-crossing {
+    border: 1px dashed #18a05c;
+    background: rgba(24, 160, 92, 0.15);
 }
 
 .opennuts-viewer .opennuts-viewer-diags {

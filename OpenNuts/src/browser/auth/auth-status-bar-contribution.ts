@@ -58,11 +58,19 @@ export class AuthStatusBarContribution implements FrontendApplicationContributio
     protected readonly messageService!: MessageService;
 
     registerCommands(commands: CommandRegistry): void {
+        // ``isVisible`` is set in addition to ``isEnabled`` so that the
+        // account dropdown in the top bar (and the command palette)
+        // hide the inapplicable action entirely instead of showing it
+        // greyed-out. The status-bar item is unaffected because it
+        // never consults ``isVisible`` -- it just sets ``command:`` on
+        // its element when the state warrants it.
         commands.registerCommand(AUTH_SIGN_IN, {
+            isVisible: () => this.authService.state.kind === 'anonymous',
             isEnabled: () => this.authService.state.kind === 'anonymous',
             execute: () => this.signIn(),
         });
         commands.registerCommand(AUTH_SIGN_OUT, {
+            isVisible: () => this.authService.state.kind === 'authenticated',
             isEnabled: () => this.authService.state.kind === 'authenticated',
             execute: () => this.signOut(),
         });
@@ -112,6 +120,12 @@ export class AuthStatusBarContribution implements FrontendApplicationContributio
         try {
             await this.authService.login();
         } catch (err) {
+            // The user closing the Auth0 popup, or the browser's popup
+            // blocker timing it out, is a benign "nevermind" -- don't
+            // alarm them with a red error toast.
+            if (AuthService.isPopupCancelled(err)) {
+                return;
+            }
             console.error('[OpenNuts auth] sign-in failed', err);
             this.messageService.error(
                 `Sign-in failed: ${err instanceof Error ? err.message : String(err)}`,

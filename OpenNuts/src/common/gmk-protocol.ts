@@ -38,6 +38,29 @@ export interface BBoxResult {
     max: Vec3;
 }
 
+/**
+ * Per-face slice into a body's flat vertex/triangle buffers. The
+ * kernel concatenates each face's tessellation contiguously when
+ * building the flat layout, so a face is fully described by its
+ * (vertex_start, vertex_count, triangle_start, triangle_count). Use
+ * this for face-level picking and selection highlighting -- no
+ * per-vertex re-upload required.
+ */
+export interface MeshFaceRange {
+    /** 0-based index of the face within the body's ``faces`` array. */
+    face_index:     number;
+    /**
+     * Stable pool-index of the underlying ``brep::FaceId`` handle.
+     * Useful for cross-referencing back to kernel queries; the renderer
+     * itself only ever uses ``face_index``.
+     */
+    face_id:        number;
+    vertex_start:   number;
+    vertex_count:   number;
+    triangle_start: number;
+    triangle_count: number;
+}
+
 export interface MeshResult {
     /** Flat (x0,y0,z0,x1,y1,z1,...) buffer in metres (or the unit you asked for). */
     positions:    number[];
@@ -46,6 +69,11 @@ export interface MeshResult {
     /** Flat indices into the positions/normals buffers. */
     triangles:    number[];
     vertex_count: number;
+    /**
+     * Per-face metadata describing how the flat buffers above are
+     * partitioned. Empty when the body has no faces (degenerate input).
+     */
+    faces:        MeshFaceRange[];
 }
 
 export interface SessionInfo {

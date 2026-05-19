@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<!--
+  OpenNuts IDE entry point.
+
+  Theia's FrontendGenerator writes a stock index.html to
+  src-gen/frontend/index.html on every ``theia build`` and copies it
+  to lib/frontend/index.html. The stock template only sets
+  <meta charset>, viewport, apple-mobile-web-app-capable and <title>.
+  We need a PWA-shaped page, so the CopyWebpackPlugin pattern in
+  browser-app/webpack.config.js force-copies this file over the
+  generated one *after* webpack runs (look for the {force: true}
+  patterns).
+
+  Keep the <script src="./bundle.js"> reference unchanged -- the
+  bundle filename is hard-coded in Theia's webpack config and is what
+  bootstraps the Theia frontend.
+-->
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>OpenNuts</title>
+    <meta name="description"
+          content="Open-source electromechanical CAD: schematic capture, PCB layout, and parametric 3D mechanical design in your browser.">
+
+    <!-- PWA: manifest + theme colour drive the install prompt + OS chrome. -->
+    <link rel="manifest" href="./manifest.webmanifest">
+    <meta name="theme-color" content="#06b6d4">
+
+    <!-- Favicons. The SVG variant is preferred by modern browsers and
+         scales cleanly into the address bar / pinned-tab thumbnails;
+         the .ico is the cross-browser fallback for old IE / Edge. -->
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
+    <link rel="icon" type="image/x-icon" href="./favicon.ico">
+
+    <!-- iOS home-screen icon (transparent PNGs render as black on iOS,
+         so we serve the opaque maskable variant here). -->
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="OpenNuts">
+</head>
+
+<body>
+    <div class="theia-preload"></div>
+
+    <!--
+      Register the service worker as early as possible so the install
+      prompt becomes eligible the moment the engagement heuristic
+      fires. We deliberately do this inline (rather than from inside
+      the Theia bundle) for two reasons:
+
+        1. PWA criteria are checked against the active SW for the
+           page's URL at the moment the prompt is considered -- the
+           sooner registration completes the better.
+        2. It keeps the service worker decoupled from the IDE
+           bundle's lifecycle, so a Theia rebuild that bumps bundle.js
+           does not also evict the SW registration.
+
+      Service workers can only be registered on secure contexts
+      (https://) or on localhost, which matches our production
+      (https://app.opennuts.com) and dev (http://localhost:3000)
+      targets exactly.
+    -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function () {
+                navigator.serviceWorker.register('./sw.js', { scope: './' })
+                    .catch(function (err) {
+                        console.warn('[OpenNuts] service worker registration failed:', err);
+                    });
+            });
+        }
+    </script>
+
+    <script type="text/javascript" src="./bundle.js" charset="utf-8"></script>
+</body>
+
+</html>

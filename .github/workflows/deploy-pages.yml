@@ -24,19 +24,72 @@ jobs:
     name: Build static bundle
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout (with sibling submodules)
+      # ---------------------------------------------------------------
+      # Lay out the working tree the way the umbrella superproject
+      # does:
+      #
+      #   $GITHUB_WORKSPACE/
+      #     opennuts-app/         <- this repo
+      #     opennuts-gmk/         <- C++23 kernel, built to WASM here
+      #     opennuts-schemlang/   <- SchemLang LSP/parser, built to WASM here
+      #
+      # OpenNuts/scripts/copy-wasm.js resolves its sibling search root
+      # as ``path.resolve(__dirname, '../..', '..')`` -- i.e. the
+      # parent of the opennuts-app checkout -- so this layout makes
+      # the staging step a no-op rename instead of needing any
+      # additional plumbing.
+      # ---------------------------------------------------------------
+      - name: Checkout opennuts-app
         uses: actions/checkout@v4
         with:
-          # opennuts-app is a submodule of a superproject that also
-          # contains opennuts-gmk/ and opennuts-schemlang/. When this repo is
-          # checked out standalone the recursive flag is a no-op.
-          submodules: recursive
+          path: opennuts-app
 
+      - name: Checkout opennuts-gmk
+        uses: actions/checkout@v4
+        with:
+          repository: jdbconsulting/opennuts-gmk
+          path: opennuts-gmk
+
+      - name: Checkout opennuts-schemlang
+        uses: actions/checkout@v4
+        with:
+          repository: jdbconsulting/opennuts-schemlang
+          path: opennuts-schemlang
+
+      # ---------------------------------------------------------------
+      # Build the two WASM bundles the IDE ships as static assets.
+      #
+      # We deliberately do this *before* installing Theia's native
+      # toolchain so a kernel build failure aborts cheaply, without
+      # paying for the much-slower npm install first.
+      # ---------------------------------------------------------------
+      - name: Setup emsdk
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: latest
+          actions-cache-folder: emsdk-cache
+
+      - name: Build opennuts-gmk WASM
+        run: |
+          emcmake cmake -S opennuts-gmk -B opennuts-gmk/build-wasm \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build opennuts-gmk/build-wasm -j
+
+      - name: Build opennuts-schemlang WASM
+        run: |
+          emcmake cmake -S opennuts-schemlang -B opennuts-schemlang/build-wasm \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build opennuts-schemlang/build-wasm -j
+
+      # ---------------------------------------------------------------
+      # Frontend build.
+      # ---------------------------------------------------------------
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version-file: .nvmrc
+          node-version-file: opennuts-app/.nvmrc
           cache: npm
+          cache-dependency-path: opennuts-app/package-lock.json
 
       - name: Install Theia native-module build deps
         # Theia pulls in node-gyp addons that probe pkg-config for X11
@@ -53,20 +106,25 @@ jobs:
             libsecret-1-dev
 
       - name: Install workspace deps
+        working-directory: opennuts-app
         run: npm install --legacy-peer-deps
 
       - name: Build OpenNuts extension + browser bundle
-        # build:opennuts -> tsc (extension)
-        # build:browser   -> theia rebuild + theia build (frontend webpack)
-        # copy-wasm.js and the webpack CopyPlugin tolerate missing
-        # sibling WASM artifacts, so this still produces a valid
-        # static site even before the kernel submodule is wired in.
+        # build:opennuts -> tsc (extension); the prebuild hook runs
+        # OpenNuts/scripts/copy-wasm.js, which finds the freshly built
+        # gmk_wasm.{js,wasm} and schemlang_wasm.{js,wasm} in the
+        # sibling checkouts above and stages them into OpenNuts/wasm/.
+        # build:browser   -> theia rebuild + theia build (frontend
+        # webpack), whose CopyPlugin emits the staged WASM next to
+        # the frontend bundle.
+        working-directory: opennuts-app
         run: npm run build:browser
 
       - name: Make the bundle GitHub-Pages friendly
         # Pages does not serve directory indexes, so theia's
         # SPA-style routing needs a 404.html fallback that loads the
         # same index.html shell. Also disable Jekyll processing.
+        working-directory: opennuts-app
         run: |
           touch browser-app/lib/frontend/.nojekyll
           cp browser-app/lib/frontend/index.html browser-app/lib/frontend/404.html
@@ -77,7 +135,7 @@ jobs:
       - name: Upload static artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: browser-app/lib/frontend
+          path: opennuts-app/browser-app/lib/frontend
 
   deploy:
     name: Deploy to Pages

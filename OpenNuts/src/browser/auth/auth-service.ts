@@ -6,9 +6,13 @@
  *
  *   - On frontend startup, attempt to restore an existing session
  *     (silent token refresh via Auth0's iframe / refresh tokens).
- *   - If the browser landed back on the SPA after a login redirect
- *     (``?code=...&state=...`` in the URL), complete the PKCE
- *     exchange and clean up the URL.
+ *   - Drive interactive sign-in via an Auth0 popup window (no
+ *     top-level redirect), so all open editors / terminals /
+ *     unsaved buffers survive across login.
+ *   - As a defensive fallback, if the browser ever lands back on
+ *     the SPA with ``?code=…&state=…`` in the URL (e.g. from a
+ *     bookmarked legacy redirect), complete the PKCE exchange and
+ *     clean up the URL.
  *   - Expose the current ``AuthState`` (anonymous vs authenticated)
  *     as a reactive Theia ``Event`` so contributions can hide/show
  *     UI affordances.
@@ -17,19 +21,31 @@
  *
  * Auth flow nuances:
  *
- *   - The Theia frontend mounts at the root of the served domain.
- *     We use the current ``window.location.origin`` as the Auth0
- *     ``redirect_uri`` so the same bundle works for localhost and
- *     for the deployed S3+CloudFront site without any config.
- *   - On login, we capture the current URL hash (Theia stores
- *     workspace state there during a session) into the Auth0
- *     ``appState`` so we can restore it after the redirect.
+ *   - We use ``loginWithPopup`` instead of ``loginWithRedirect`` so
+ *     the user never leaves the page. This requires the SPA's
+ *     origin to be listed under "Allowed Web Origins" in the Auth0
+ *     application settings (Auth0 enforces this for the
+ *     ``response_mode=web_message`` popup flow). The
+ *     ``redirect_uri`` is still validated against "Allowed Callback
+ *     URLs" but is never actually navigated to.
+ *   - Logout calls ``logout({ openUrl: false })`` so the SPA stays
+ *     in place. This wipes the local Auth0 cache (we immediately
+ *     transition to ``anonymous`` and ``getAccessToken`` returns
+ *     ``undefined``) but leaves the Auth0 tenant's SSO cookie
+ *     intact. The next sign-in is therefore prompt-less, which is
+ *     the desired UX for an in-IDE auth button.
  *   - The Auth0 ``cacheLocation: 'localstorage'`` is intentional:
  *     it keeps the user logged in across reloads, which matches the
  *     "subtle" integration the user asked for.
  */
 
-import { Auth0Client, createAuth0Client, User } from '@auth0/auth0-spa-js';
+import {
+    Auth0Client,
+    createAuth0Client,
+    PopupCancelledError,
+    PopupTimeoutError,
+    User,
+} from '@auth0/auth0-spa-js';
 import { injectable } from '@theia/core/shared/inversify';
 import { Emitter, Event } from '@theia/core/lib/common/event';
 import { FrontendApplicationContribution } from '@theia/core/lib/browser';
@@ -160,29 +176,57 @@ export class AuthService implements FrontendApplicationContribution {
     }
 
     /**
-     * Begin an interactive Auth0 redirect login. Returns immediately;
-     * the browser will navigate away and come back with PKCE codes.
+     * Open an Auth0 popup for interactive sign-in. The Theia window
+     * is never reloaded, so workspace state (open editors, unsaved
+     * buffers, terminals) survives. Throws ``PopupCancelledError``
+     * if the user closes the popup, and ``PopupTimeoutError`` if
+     * the popup never finishes (or the browser blocked it). Callers
+     * should treat the cancelled case as a no-op rather than an
+     * error.
      */
     async login(): Promise<void> {
         if (!this.client) {
             throw new Error('AuthService not initialized');
         }
-        await this.client.loginWithRedirect();
+        // ``loginWithPopup`` must be called from a user-gesture stack
+        // frame or the browser's popup blocker will fire. The status-
+        // bar item invokes this directly from the click handler, so
+        // we don't need to schedule any extra microtasks here.
+        await this.client.loginWithPopup();
+        const isAuthenticated = await this.client.isAuthenticated();
+        if (isAuthenticated) {
+            const user = await this.client.getUser();
+            this.setState({ kind: 'authenticated', user: this.normalizeUser(user) });
+        }
     }
 
     /**
-     * Log out via Auth0's ``logout`` endpoint, returning to the SPA
-     * root. This wipes the local session and Auth0's session cookie.
+     * Sign the user out *locally* without leaving the page.
+     *
+     * ``openUrl: false`` tells auth0-spa-js to clear its in-memory
+     * + localStorage cache and skip the navigation to Auth0's
+     * ``/v2/logout`` endpoint. The user's SSO cookie at the Auth0
+     * tenant survives, so the next ``login()`` will silently
+     * re-authenticate them without a password prompt -- which is
+     * what we want for an in-IDE auth toggle. To force a full
+     * Auth0-side logout, the user can clear their browser cookies
+     * for the tenant domain.
      */
     async logout(): Promise<void> {
         if (!this.client) {
             return;
         }
-        await this.client.logout({
-            logoutParams: {
-                returnTo: window.location.origin + window.location.pathname,
-            },
-        });
+        await this.client.logout({ openUrl: false });
+        this.setState({ kind: 'anonymous' });
+    }
+
+    /**
+     * Type-narrowing helper: did ``login()`` reject because the user
+     * dismissed the popup? Callers use this to distinguish a "no-op"
+     * from a real authentication failure when surfacing errors.
+     */
+    static isPopupCancelled(err: unknown): boolean {
+        return err instanceof PopupCancelledError || err instanceof PopupTimeoutError;
     }
 
     /**

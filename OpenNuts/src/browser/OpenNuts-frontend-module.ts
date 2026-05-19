@@ -37,6 +37,7 @@ import { FileNavigatorWidget } from '@theia/navigator/lib/browser/navigator-widg
 import './style/opennuts.css';
 import './style/schemlang.css';
 import './style/explorer.css';
+import './style/opennuts-light-theme.css';
 
 import { OpenNutsCommandContribution, OpenNutsMenuContribution } from './OpenNuts-contribution';
 import { GmkService } from './kernel/gmk-service';
@@ -45,6 +46,7 @@ import {
     OpenNutsViewerPairContribution,
     createOpenNutsViewerFactory,
 } from './viewer/opennuts-viewer-contribution';
+import { bindOpenNutsViewerPreferences } from './viewer/viewer-preferences';
 
 import { SchemlangService } from './schemlang/schemlang-service';
 import { SchemlangLanguageContribution } from './schemlang/schemlang-language-contribution';
@@ -53,8 +55,23 @@ import {
     createSchemlangViewerFactory,
 } from './schemlang/schemlang-viewer-contribution';
 
+import { DefaultChatAgentId, FallbackChatAgentId } from '@theia/ai-chat/lib/common/chat-agent-service';
+import { OrchestratorChatAgentId } from '@theia/ai-ide/lib/common/orchestrator-chat-agent';
+import { UniversalChatAgentId } from '@theia/ai-ide/lib/common/universal-chat-agent';
+import {
+    LanguageModelFrontendDelegate,
+    LanguageModelRegistryFrontendDelegate,
+} from '@theia/ai-core/lib/common/language-model-delegate';
+
+import { AboutDialog } from '@theia/core/lib/browser/about-dialog';
+
 import { AuthService } from './auth/auth-service';
 import { AuthStatusBarContribution } from './auth/auth-status-bar-contribution';
+import { bindAccountMenu } from './auth/account-menu/account-menu-contribution';
+import { OpenNutsAboutDialog } from './about/opennuts-about-dialog';
+import { bindOpenNutsLogo } from './top-bar-logo/opennuts-logo-contribution';
+import { CloudLlmContribution } from './ai/cloud-llm-contribution';
+import { bindOpenNutsAiPreferences } from './ai/cloud-llm-config';
 import { LocalFileSystemProvider } from './local/local-fs-provider';
 import { LocalFsContribution } from './local/local-fs-contribution';
 import { CloudFileSystemProvider } from './cloud/cloud-fs-provider';
@@ -62,14 +79,36 @@ import { CloudFsContribution } from './cloud/cloud-fs-contribution';
 import { createOpenNutsExplorerWidget } from './explorer/opennuts-explorer-container';
 import { OpenNutsExplorerContribution } from './explorer/opennuts-explorer-contribution';
 import { OpenNutsWorkingDirectoryProvider } from './editor/opennuts-working-directory-provider';
+import { OpenNutsLightThemeContribution } from './theme/opennuts-light-theme-contribution';
 
 export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     // Hello-world command kept as a low-cost activation probe.
     bind(CommandContribution).to(OpenNutsCommandContribution);
     bind(MenuContribution).to(OpenNutsMenuContribution);
 
+    // ---- Theme --------------------------------------------------------
+    //
+    // Register "OpenNuts Light" as a fifth entry in
+    // ``workbench.colorTheme`` alongside the four Theia builtins. It's
+    // a thin chrome-only re-skin of "Light (Theia)" with stronger
+    // borders, a darker sidebar and a more visible Monaco scrollbar
+    // (see ``theme/opennuts-light-theme-contribution.ts`` and
+    // ``style/opennuts-light-theme.css``). Bound first so its
+    // ``initialize()`` runs as early as possible in
+    // FrontendApplication.startContributions -- minimising the brief
+    // flash of the default theme that always happens on reload when a
+    // non-builtin theme is selected.
+    bind(OpenNutsLightThemeContribution).toSelf().inSingletonScope();
+    bind(FrontendApplicationContribution).toService(OpenNutsLightThemeContribution);
+
     // ---- OpenNuts (.opennuts) ---------------------------------------
     bind(GmkService).toSelf().inSingletonScope();
+
+    // 3D viewer mouse + modifier settings. Adds two preferences:
+    // ``opennuts.viewer.controls.preset`` and
+    // ``opennuts.viewer.controls.bindings``. Each ``OpenNutsViewerWidget``
+    // injects PreferenceService and reads both at refresh-time.
+    bindOpenNutsViewerPreferences(bind);
 
     bind(OpenNutsLanguageContribution).toSelf().inSingletonScope();
     bind(FrontendApplicationContribution).toService(OpenNutsLanguageContribution);
@@ -111,6 +150,86 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     bind(AuthStatusBarContribution).toSelf().inSingletonScope();
     bind(FrontendApplicationContribution).toService(AuthStatusBarContribution);
     bind(CommandContribution).toService(AuthStatusBarContribution);
+
+    // Top-bar "Account" chip (avatar + name on the right of the menu
+    // bar, opens a native Theia dropdown with Sign In / Account
+    // Preferences / Sign Out). Self-contained behind a single helper
+    // so dropdown items can be added without touching this file.
+    bindAccountMenu(bind);
+
+    // ---- AI -------------------------------------------------------------
+    //
+    // Browser-only Theia doesn't load any of the upstream
+    // ``@theia/ai-<provider>`` packages because they implement their
+    // LanguageModels in ``lib/node/``. CloudLlmContribution registers
+    // OpenAI-compatible models that route through
+    // ``opennuts-server``'s AiProxyFunction (Auth0-gated SSE Lambda),
+    // so the API key stays on the server. See
+    // ``ai/cloud-llm-contribution.ts``.
+    bindOpenNutsAiPreferences(bind);
+    bind(CloudLlmContribution).toSelf().inSingletonScope();
+    bind(FrontendApplicationContribution).toService(CloudLlmContribution);
+
+    // CRITICAL fix for browser-only Theia + AI:
+    //
+    // ``@theia/ai-core``'s ``FrontendLanguageModelRegistryImpl.init()``
+    // does
+    //
+    //     Promise.allSettled([
+    //         this.registryDelegate.getLanguageModelDescriptions(),
+    //         ...contributions,
+    //     ]).then(() => this.markInitialized());
+    //
+    // ``registryDelegate`` is a JSON-RPC proxy to the (non-existent)
+    // backend at ``/services/languageModelRegistryDelegatePath``. In
+    // browser-only mode @theia/core rebinds RemoteConnectionProvider
+    // to ``FrontendOnlyServiceConnectionProvider``, which creates a
+    // proxy whose method calls return promises that NEVER resolve
+    // (there is no socket). ``Promise.allSettled`` waits forever,
+    // ``markInitialized`` is never called, and every later
+    // ``await registry.initialized`` (in ``selectLanguageModels``,
+    // ``getLanguageModels``, ``patchLanguageModel``, etc.) hangs
+    // forever -- presenting as a chat stuck on "Generating..." with
+    // zero network traffic and no errors.
+    //
+    // Rebinding both backend delegates to local stubs that resolve
+    // immediately lets the registry initialise normally; the
+    // ``addLanguageModels`` path we use from ``CloudLlmContribution``
+    // is unaffected.
+    rebind(LanguageModelRegistryFrontendDelegate).toConstantValue({
+        getLanguageModelDescriptions: async () => [],
+    });
+    rebind(LanguageModelFrontendDelegate).toConstantValue({
+        cancel: () => { /* no backend models to cancel */ },
+        request: async () => {
+            // Only invoked by ``createFrontendLanguageModel`` for
+            // models the registry received from the backend over
+            // RPC. We never register such models (every model goes
+            // in via ``addLanguageModels`` from
+            // ``CloudLlmContribution`` and ships its own ``request``
+            // implementation), so this path is unreachable.
+            throw new Error(
+                '[OpenNuts AI] backend language-model delegate is not available in browser-only mode',
+            );
+        },
+    });
+
+    // The upstream ``@theia/ai-ide`` package ships several chat agents
+    // (Coder, Orchestrator, Universal, Architect, ...) but does NOT
+    // bind ``DefaultChatAgentId`` or ``FallbackChatAgentId``; Theia
+    // expects each IDE distribution to pick its own defaults. Without
+    // these bindings the chat service has no idea which agent to
+    // route to when the user types a plain message and dies with
+    // "No agent was found to handle this request." (see
+    // ``@theia/ai-chat/.../chat-service.js`` ``getAgent``).
+    //
+    // Orchestrator inspects the prompt and dispatches to the best
+    // sub-agent (Coder for code edits, Architect for design, etc.),
+    // so it's the right default for a coding-focused IDE. Universal
+    // is the generic-purpose fallback in case Orchestrator itself is
+    // disabled in user settings.
+    bind(DefaultChatAgentId).toConstantValue({ id: OrchestratorChatAgentId });
+    bind(FallbackChatAgentId).toConstantValue({ id: UniversalChatAgentId });
 
     // Local-disk file access via the File System Access API.
     //
@@ -162,4 +281,22 @@ export default new ContainerModule((bind, _unbind, _isBound, rebind) => {
     // dialog can't resolve the empty URI). Default to the OPFS root
     // instead, which is always present in our target.
     rebind(UserWorkingDirectoryProvider).to(OpenNutsWorkingDirectoryProvider).inSingletonScope();
+
+    // ---- Help > About -------------------------------------------------
+    //
+    // Swap the upstream AboutDialog for our branded variant. The
+    // ``OPEN_ABOUT_DIALOG`` command in @theia/core resolves the dialog
+    // via ``container.get(AboutDialog)``, so one rebind replaces it
+    // wherever the menu / command palette opens it from.
+    rebind(AboutDialog).to(OpenNutsAboutDialog).inSingletonScope();
+
+    // ---- Top-bar logo -------------------------------------------------
+    //
+    // Replace Theia's stock 32x18 logo slot on the far left of
+    // ``#theia-top-panel`` with our branded mark. Hover shows the
+    // build revision (SemVer + git SHA + dirty flag + timestamp);
+    // click opens the About dialog. Everything else inherited from
+    // BrowserMenuBarContribution (menu bar layout, visibility prefs)
+    // stays unchanged.
+    bindOpenNutsLogo(rebind);
 });

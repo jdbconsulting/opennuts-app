@@ -25,8 +25,17 @@ export interface OpenNutsCloudConfig {
     readonly auth0ClientId: string;
     /** Auth0 audience -- must match the API "Identifier" in Auth0. */
     readonly auth0Audience: string;
-    /** Lambda Function URL of opennuts-server (no trailing slash). */
+    /** Lambda Function URL of the main opennuts-server API (no trailing slash). */
     readonly apiBaseUrl: string;
+    /**
+     * Lambda Function URL of the *AI proxy* (opennuts-server's
+     * ``AiProxyFunction``, with ``InvokeMode: RESPONSE_STREAM``). The
+     * Theia Coder language-model implementation POSTs chat-completions
+     * requests here, authenticated with the same Auth0 access token as
+     * the rest of the API. Empty string disables the cloud LLM (the
+     * "No Language Model Providers" message will surface in chat).
+     */
+    readonly aiProxyBaseUrl: string;
 }
 
 /**
@@ -40,6 +49,7 @@ const FALLBACK: OpenNutsCloudConfig = {
     auth0ClientId: 'KpTNzClrRmdCRtiK95GJvZjkOW8fuHqs',
     auth0Audience: 'https://api.opennuts.com',
     apiBaseUrl: 'https://pxfm5quemi66sqw6mzpfpa4yra0eksgr.lambda-url.us-west-2.on.aws',
+    aiProxyBaseUrl: '',
 };
 
 let cached: OpenNutsCloudConfig | undefined;

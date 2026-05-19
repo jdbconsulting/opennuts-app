@@ -3,6 +3,7 @@
   "name": "browser-app",
   "version": "0.0.0",
   "dependencies": {
+    "@theia/ai-ide": "1.71.1",
     "@theia/core": "1.71.1",
     "@theia/editor": "1.71.1",
     "@theia/filesystem": "1.71.1",

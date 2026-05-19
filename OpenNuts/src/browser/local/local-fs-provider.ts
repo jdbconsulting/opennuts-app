@@ -41,12 +41,17 @@
  *     OpenNuts IDE is intended for source/CAD-like files (KB to a few
  *     MB at most); browser memory is comfortable with that.
  *
- * Persistence: ``FileSystemDirectoryHandle`` is structured-cloneable
- * and can be stored in IndexedDB. Restoring requires a user gesture
- * (calling ``requestPermission``) but the handle itself survives
- * reloads. The provider keeps an in-memory map of root-id -> handle,
- * populated either by the "Open Local Folder…" command or by the
- * IndexedDB rehydration code in ``local-fs-store.ts``.
+ * Persistence: intentionally none. ``FileSystemDirectoryHandle``s
+ * live only in the in-memory mount map for the duration of a single
+ * page session. Theia's WorkspaceService used to remember
+ * ``opennuts-local://`` URIs across reloads and earlier builds also
+ * cached the handles in IndexedDB; both produced ghost rows in the
+ * explorer after a reload because the File System Access API
+ * requires a user-gesture-driven permission prompt that can't be
+ * fired on app boot. ``LocalFsContribution`` scrubs both stores on
+ * startup so the user always re-picks the folder explicitly. The
+ * provider keeps an in-memory map of root-id -> handle, populated
+ * exclusively by the "Open Local Folder…" command.
  */
 
 import {

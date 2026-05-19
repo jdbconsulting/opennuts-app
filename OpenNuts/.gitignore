@@ -10,3 +10,8 @@ wasm/gmk_wasm.js
 wasm/gmk_wasm.wasm
 wasm/schemlang_wasm.js
 wasm/schemlang_wasm.wasm
+
+# Build identity is generated at build time by scripts/gen-build-info.js
+# (SemVer from package.json + short git SHA + dirty flag + UTC timestamp).
+# Generator is committed; its output is not.
+src/common/build-info.ts

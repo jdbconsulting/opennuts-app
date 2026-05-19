@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "main": "lib/backend/electron-main.js",
   "dependencies": {
+    "@theia/ai-ide": "1.71.1",
     "@theia/core": "1.71.1",
     "@theia/editor": "1.71.1",
     "@theia/electron": "1.71.1",
